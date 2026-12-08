@@ -14,6 +14,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="config.js?v=4"></script>
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <style>
   :root {
     --p: #0F7B5F; --p-soft: rgba(15,123,95,.09); --p-ring: rgba(15,123,95,.16); --p-shadow: rgba(15,123,95,.24);
@@ -181,11 +182,19 @@
   #poSheet .items tr { break-inside: avoid; }
   #poSheet .sign td { height: 26mm; vertical-align: top; width: 33.33%; padding: 6px 8px; } #poSheet .sign b { font-weight: 700; }
   #poSheet .sign .ln { margin-top: 12mm; }
+  #poSheet.labels { page: labels; grid-template-columns: repeat(3, 1fr); font-size: 8pt; }
+  #poSheet .lb { border: 1px dashed #888; padding: 2.5mm 2mm; text-align: center; height: 46mm; overflow: hidden; break-inside: avoid; }
+  #poSheet .lb svg { width: 25mm; height: 25mm; display: block; margin: 0 auto; }
+  #poSheet .lh { font-size: 7pt; font-weight: 700; border-bottom: 1px solid #000; padding-bottom: .8mm; margin-bottom: .5mm; white-space: nowrap; overflow: hidden; }
+  #poSheet .lc { font-size: 15pt; font-weight: 800; line-height: 1.15; }
+  #poSheet .ln { font-size: 8pt; line-height: 1.2; max-height: 2.4em; overflow: hidden; }
   @page { size: A4 landscape; margin: 9mm; }
+  @page labels { size: A4 portrait; margin: 8mm; }
   @media print {
     html, body { background: #fff !important; }
     body > *:not(#poSheet) { display: none !important; }
     #poSheet { display: block !important; padding: 0 !important; }
+    #poSheet.labels { display: grid !important; }
   }
 </style>
 </head>
@@ -277,6 +286,8 @@
     <section class="card" id="viewList" hidden>
       <p class="chip">คงเหลือในคลังนี้</p>
       <input id="listFilter" placeholder="ค้นหารหัส / ชื่อวัสดุ" autocomplete="off" style="margin-top:6px">
+      <button class="soft" id="btnLabels" type="button">พิมพ์ฉลาก QR ของวัสดุที่แสดงอยู่</button>
+      <p class="mini">พิมพ์ลงกระดาษ A4 หรือสติกเกอร์ A4 แล้วตัดติดที่วัสดุ ค้นหาก่อนเพื่อพิมพ์เฉพาะบางรายการได้</p>
       <div id="stockList" style="margin-top:8px"></div>
     </section>
 
@@ -363,7 +374,7 @@
     </div>
   </div>
 
-  <p class="foot">ยอดจะบันทึกเมื่อได้รับข้อความยืนยันสำเร็จ<br>หากเครือข่ายขัดข้อง ให้ลองส่งรายการเดิมอีกครั้ง ระบบจะไม่ตัดยอดซ้ำ<br><br>ScanStock · ลิงก์คลังใหม่ · รุ่น 8 ธ.ค. 2569 (3)</p>
+  <p class="foot">ยอดจะบันทึกเมื่อได้รับข้อความยืนยันสำเร็จ<br>หากเครือข่ายขัดข้อง ให้ลองส่งรายการเดิมอีกครั้ง ระบบจะไม่ตัดยอดซ้ำ<br><br>ScanStock · ลิงก์คลังใหม่ · รุ่น 8 ธ.ค. 2569 (4)</p>
 </div>
 
 <nav class="bottom" id="bottom" hidden>
@@ -900,7 +911,21 @@ function poPrint() {
   if (!lines.length) return msg('poMsg', 'err', 'ยังไม่มีรายการที่จะสั่ง');
   msg('poMsg');
   PO.lines = lines; poSave();
-  $('poSheet').innerHTML = poSheetHtml();
+  $('poSheet').className = ''; $('poSheet').innerHTML = poSheetHtml();
+  window.print();
+}
+function stockFiltered() { const q = $('listFilter').value.trim().toLowerCase(); return S.items.filter(i => !q || i.code.toLowerCase().includes(q) || i.name.toLowerCase().includes(q)); }
+function printLabels() {
+  const rows = stockFiltered();
+  if (!rows.length) return toast('ไม่มีวัสดุให้พิมพ์ฉลาก');
+  if (typeof qrcode === 'undefined') return toast('โหลดตัวสร้าง QR ไม่ได้ ตรวจอินเทอร์เน็ตแล้วเปิดหน้านี้ใหม่');
+  const head = esc(S.storer.code + ' · ' + S.storer.name);
+  $('poSheet').className = 'labels';
+  $('poSheet').innerHTML = rows.map(i => {
+    const qr = qrcode(0, 'M'); qr.addData(i.barcode || i.code); qr.make();
+    return '<div class="lb"><div class="lh">' + head + '</div>' + qr.createSvgTag({ cellSize: 4, margin: 16, scalable: true }) +
+      '<div class="lc">' + esc(i.code) + '</div><div class="ln">' + esc(i.name) + '</div></div>';
+  }).join('');
   window.print();
 }
 function bootLegacy(q) {
@@ -958,6 +983,7 @@ $('qty').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDe
 $('companies').addEventListener('click', e => { const b = e.target.closest('button[data-company]'); if (!b) return; S.company = S.company === b.dataset.company ? '' : b.dataset.company; renderCompanies(); });
 $('btnSubmit').addEventListener('click', submitMove);
 $('listFilter').addEventListener('input', renderStock);
+$('btnLabels').addEventListener('click', printLabels);
 $('btnReload').addEventListener('click', loadHistory);
 $('histList').addEventListener('click', e => {
   const v = e.target.closest('button[data-void]'); if (v) return openVoid(v.dataset.void, v.closest('.tx'));
