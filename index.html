@@ -73,7 +73,9 @@
   .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 10px; }
   .two > div { min-width: 0; } input[type=date] { min-width: 0; max-width: 100%; }
   #reader { margin-top: 12px; border-radius: 16px; overflow: hidden; }
-  #reader:empty { display: none; }
+  #reader { width: 100%; min-height: 0; background: #000; }
+  #reader:empty { margin-top: 0; }
+  #reader video { width: 100% !important; height: auto !important; display: block; object-fit: cover; }
 
   /* search results */
   .matches { margin-top: 10px; }
@@ -374,7 +376,7 @@
     </div>
   </div>
 
-  <p class="foot">ยอดจะบันทึกเมื่อได้รับข้อความยืนยันสำเร็จ<br>หากเครือข่ายขัดข้อง ให้ลองส่งรายการเดิมอีกครั้ง ระบบจะไม่ตัดยอดซ้ำ<br><br>ScanStock · ลิงก์คลังใหม่ · รุ่น 8 ธ.ค. 2569 (5)</p>
+  <p class="foot">ยอดจะบันทึกเมื่อได้รับข้อความยืนยันสำเร็จ<br>หากเครือข่ายขัดข้อง ให้ลองส่งรายการเดิมอีกครั้ง ระบบจะไม่ตัดยอดซ้ำ<br><br>ScanStock · ลิงก์คลังใหม่ · รุ่น 8 ธ.ค. 2569 (6)</p>
 </div>
 
 <nav class="bottom" id="bottom" hidden>
@@ -560,21 +562,40 @@ function updateSubmit() {
 /* ---------------- camera / photo ---------------- */
 async function startCamera() {
   if (S.scanner) { stopCamera(); return; }
-  $('camHint').textContent = 'กำลังเปิดกล้อง…';
+  if (S.camBusy) return;
+  S.camBusy = true;
+  $('camHint').textContent = 'กำลังเปิดกล้อง… ถ้ามีหน้าต่างถาม ให้กด "อนุญาต"';
+  $('reader').innerHTML = '';
+  const sc = new Html5Qrcode('reader');
+  let timer = null, timedOut = false;
+  // กรอบสแกนคำนวณจากขนาดภาพจริง กันกรอบใหญ่กว่าภาพบนจอเล็ก
+  const cfg = { fps: 10, qrbox: (w, h) => ({ width: Math.max(60, Math.min(260, w - 24)), height: Math.max(60, Math.min(170, h - 24)) }) };
+  const starting = sc.start({ facingMode: 'environment' }, cfg, text => { stopCamera(); handleScan(text); });
+  starting.then(() => { if (timedOut) sc.stop().then(() => sc.clear()).catch(() => {}); }, () => {});
   try {
-    S.scanner = new Html5Qrcode('reader');
-    await S.scanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 260, height: 160 } }, text => { stopCamera(); handleScan(text); });
-    $('btnCam').textContent = 'ปิดกล้อง'; $('camHint').textContent = 'เล็งบาร์โค้ดให้อยู่ในกรอบ';
+    await Promise.race([starting, new Promise((_, rej) => { timer = setTimeout(() => { timedOut = true; rej(new Error('TIMEOUT')); }, 15000); })]);
+    clearTimeout(timer);
+    S.scanner = sc;
+    // iPhone: วิดีโอต้องเล่นในหน้า (playsinline) ไม่เช่นนั้นภาพจะค้าง
+    const v = $('reader').querySelector('video');
+    if (v) { v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', ''); v.muted = true; v.style.width = '100%'; const p = v.play && v.play(); if (p && p.catch) p.catch(() => {}); }
+    $('btnCam').textContent = 'ปิดกล้อง'; $('camHint').textContent = 'เล็งบาร์โค้ดหรือ QR ให้อยู่ในกรอบ';
+    try { $('reader').scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { /* ignore */ }
   } catch (e) {
-    S.scanner = null; $('reader').innerHTML = '';
+    clearTimeout(timer);
+    S.scanner = null;
+    if (!timedOut) { try { sc.clear(); } catch (x) { /* ignore */ } }
+    $('reader').innerHTML = '';
     const t = String((e && (e.name || e.message)) || e);
-    const why = /NotAllowed|Permission|denied/i.test(t) ? 'ยังไม่ได้อนุญาตให้เว็บนี้ใช้กล้อง: แตะรูปแม่กุญแจข้างที่อยู่เว็บ แล้วเปลี่ยน "กล้อง" เป็น อนุญาต จากนั้นโหลดหน้าใหม่'
+    const inApp = /Line\/|FBAN|FBAV|Instagram|MicroMessenger/i.test(navigator.userAgent) || navigator.standalone === true;
+    const why = t === 'TIMEOUT' ? 'กล้องไม่ตอบสนอง' + (inApp ? ' · เปิดลิงก์นี้ใน Safari โดยตรง (ไม่ใช่ในแอป LINE หรือไอคอนบนหน้าจอหลัก) แล้วลองใหม่' : ' · ปิดแท็บแล้วเปิดลิงก์ใหม่อีกครั้ง')
+      : /NotAllowed|Permission|denied/i.test(t) ? 'ยังไม่ได้อนุญาตให้เว็บนี้ใช้กล้อง: เปิดการตั้งค่าเว็บไซต์ แล้วเปลี่ยน "กล้อง" เป็น อนุญาต จากนั้นโหลดหน้าใหม่'
       : /NotFound|Requested device|no camera/i.test(t) ? 'ไม่พบกล้องในเครื่องนี้'
       : /NotReadable|in use|Could not start/i.test(t) ? 'กล้องถูกแอปอื่นใช้อยู่ ปิดแอปนั้นแล้วลองใหม่'
       : !window.isSecureContext ? 'ต้องเปิดผ่านลิงก์ https เท่านั้น' : 'เปิดกล้องสดไม่ได้ (' + t.slice(0, 60) + ')';
     $('camHint').textContent = why + ' · ระหว่างนี้ใช้ปุ่ม "ถ่ายภาพ" ด้านล่างแทนได้';
     toast(why);
-  }
+  } finally { S.camBusy = false; }
 }
 function stopCamera() {
   const sc = S.scanner; S.scanner = null; $('btnCam').textContent = 'เปิดกล้องสแกน';
