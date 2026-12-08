@@ -480,7 +480,7 @@ async function submitMove() {
     if (r.item) { const idx = S.items.findIndex(i => i.code === r.item.code); if (idx >= 0) S.items[idx] = r.item; S.item = r.item; }
     const t = r.txn;
     const text = WORD[t.type] + ' ' + t.code + ' ' + (t.type === 'ADJ' ? 'เป็น ' + fmt(t.after) : '× ' + fmt(t.qty)) + ' ' + t.unit + ' · คงเหลือ ' + fmt(t.after) + (r.duplicate ? ' (บันทึกไว้แล้ว)' : '');
-    toast('บันทึกแล้ว · ' + text, true);
+    toast('บันทึกแล้ว · ' + text, true); msg('moveMsg');
     $('qty').value = ''; $('remark').value = '';
     S.item = null; renderItem(); $('scan').value = '';
     $('scanMsg').textContent = 'บันทึกแล้ว: ' + text;
