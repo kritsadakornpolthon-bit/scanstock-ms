@@ -64,7 +64,8 @@
   .link { border: 0; background: none; color: var(--p); font-weight: 700; font-size: 14px; padding: 4px 0; }
   .row { display: flex; gap: 8px; align-items: stretch; }
   .row > .grow { flex: 1; }
-  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+  .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 10px; }
+  .two > div { min-width: 0; } input[type=date] { min-width: 0; max-width: 100%; }
   #reader { margin-top: 12px; border-radius: 16px; overflow: hidden; }
   #reader:empty { display: none; }
 
