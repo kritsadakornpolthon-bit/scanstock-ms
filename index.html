@@ -7,7 +7,7 @@
 <title>ScanStock · คลังใหม่</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<script src="config.js?v=3"></script>
+<script src="config.js?v=4"></script>
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <style>
   :root {
@@ -127,6 +127,8 @@
   .storer-row .grow { flex: 1; min-width: 0; }
   .storer-row small { display: block; color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .mini-btn { border: 0; background: var(--p-soft); color: var(--p); font-weight: 700; font-size: 13px; border-radius: 10px; padding: 7px 10px; white-space: nowrap; }
+  .editbox { margin: 4px 0 10px; padding: 14px; border-radius: 16px; background: var(--soft); border: 1px solid var(--line); }
+  .editbox label { margin-top: 10px; }
   .newlink { margin-top: 10px; padding: 12px; border-radius: 14px; background: var(--green-soft); }
   .newlink a { color: var(--green); font-weight: 700; word-break: break-all; }
   input[type=color] { width: 64px; min-height: 50px; padding: 4px; }
@@ -274,7 +276,7 @@
     <div id="viewSet" hidden>
       <section class="card">
         <p class="chip">บริษัท / หน่วยงานของคลังนี้</p>
-        <div class="chips" id="setCompanies" style="margin-top:6px"></div>
+        <div id="setCompanies" style="margin-top:6px"></div>
         <label for="cName">เพิ่มบริษัท / หน่วยงาน</label>
         <input id="cName" maxlength="100" placeholder="เช่น KYTH (ขนม)">
         <label>ใช้กับ</label>
@@ -315,7 +317,7 @@ const store = {
   get(area, k) { try { return window[area].getItem(k) || ''; } catch (e) { return ''; } },
   set(area, k, v) { try { window[area].setItem(k, v); } catch (e) { /* ไม่มี storage */ } }
 };
-const S = { storer: null, storers: [], items: [], companies: [], scope: 'this', sec: 'issue', tab: 'OUT', item: null, company: '', pending: null, pin: '', busy: false, scanner: null };
+const S = { storer: null, storers: [], allStorers: [], companyRows: [], items: [], companies: [], scope: 'this', sec: 'issue', tab: 'OUT', item: null, company: '', pending: null, pin: '', busy: false, scanner: null };
 const WORD = { OUT: 'เบิก', IN: 'รับเข้า', ADJ: 'ปรับยอด', VOID: 'ยกเลิก' };
 
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
@@ -365,12 +367,13 @@ async function boot() {
     $('pickerList').innerHTML = (r.storers || []).map(s =>
       '<a href="' + esc(linkFor(s.code)) + '"><span class="t" style="background:' + esc(s.color) + '">' + esc(s.code) + '</span><span><b>' + esc(s.name) + '</b><br><small class="hint">แตะเพื่อเปิดลิงก์ของคลังนี้</small></span></a>').join('') ||
       '<div class="card"><p class="hint">ยังไม่มีคลังที่ใช้ลิงก์นี้ ตั้งค่าในแท็บ STORER: ระบบ = ใหม่ และสถานะ = Active</p></div>';
-    S.storers = r.storers || [];
+    S.storers = r.storers || []; S.allStorers = S.storers.map(x => Object.assign({ active: true }, x));
     renderStorerCard('pickerAdd');
     $('picker').hidden = false;
     return;
   }
   S.storer = r.storer; S.items = r.items || []; S.companies = r.companies || []; S.storers = r.storers || [];
+  S.allStorers = r.allStorers || S.storers; S.companyRows = r.companyRows || S.companies.map(n => ({ name: n, scope: r.storer.code, active: true }));
   theme(r.storer.color);
   $('tile').textContent = r.storer.code.slice(0, 4);
   $('sCode').textContent = r.storer.code; $('sName').textContent = r.storer.name; $('storerBar').hidden = false;
@@ -525,8 +528,10 @@ function renderStock() {
   const q = $('listFilter').value.trim().toLowerCase();
   const rows = S.items.filter(i => !q || i.code.toLowerCase().includes(q) || i.name.toLowerCase().includes(q));
   $('stockList').innerHTML = rows.length ? rows.map(i => '<div class="stock-row"><div><b>' + esc(i.code) + '</b> · ' + esc(i.name) +
-    '<div style="margin-top:4px">' + pillFor(i.status) + (i.min !== null ? ' <small class="hint">Min ' + fmt(i.min) + '</small>' : '') + '</div></div>' +
-    '<div class="q"><b>' + fmt(i.current) + '</b><br><small class="hint">' + esc(i.unit) + '</small></div></div>').join('')
+    '<div style="margin-top:4px">' + pillFor(i.status) + (i.min !== null ? ' <small class="hint">Min ' + fmt(i.min) + '</small>' : '') +
+    ' <button class="mini-btn" type="button" data-edit-item="' + esc(i.code) + '">แก้ไข</button></div></div>' +
+    '<div class="q"><b>' + fmt(i.current) + '</b><br><small class="hint">' + esc(i.unit) + '</small></div></div>' +
+    '<div class="editslot" data-slot="i-' + esc(i.code) + '"></div>').join('')
     : '<p class="hint">ยังไม่มีวัสดุในคลังนี้ เพิ่มได้ที่แท็บ "เพิ่มวัสดุ"</p>';
 }
 
@@ -606,7 +611,10 @@ const PALETTE = ['#0F7B5F', '#6D3FC0', '#B45309', '#BE185D', '#0E7490', '#4D7C0F
 function rememberPin(pin) { if (!pin) return; S.pin = pin; store.set('sessionStorage', 'wcms_ms_pin', pin); ['adjPin', 'aPin', 'cPin'].forEach(id => { if ($(id)) $(id).value = pin; }); }
 function pageBase() { return location.origin + location.pathname; }
 function renderSettings() {
-  $('setCompanies').innerHTML = S.companies.length ? S.companies.map(c => '<button type="button" disabled>' + esc(c) + '</button>').join('') : '<p class="hint">ยังไม่มีบริษัทของคลังนี้</p>';
+  $('setCompanies').innerHTML = S.companyRows.length ? S.companyRows.map((c, i) => '<div class="storer-row"><div class="grow"><b>' + esc(c.name) + '</b><small>' +
+    (c.scope === 'ทั้งหมด' ? 'ทุกคลัง' : 'เฉพาะคลัง ' + esc(c.scope)) + (c.active ? ' · ใช้งาน' : ' · ปิดใช้งาน') + '</small></div>' +
+    '<button class="mini-btn" type="button" data-edit-company="' + i + '">แก้ไข</button></div><div class="editslot" data-slot="c' + i + '"></div>').join('')
+    : '<p class="hint">ยังไม่มีบริษัทของคลังนี้</p>';
   document.querySelectorAll('#cScope button').forEach(b => b.classList.toggle('on', b.dataset.scope === S.scope));
   renderStorerCard('setStorer');
 }
@@ -614,10 +622,12 @@ function renderStorerCard(hostId) {
   const used = S.storers.map(s => s.color).concat(['#0B60A6']);
   const suggest = PALETTE.find(c => used.indexOf(c) < 0) || PALETTE[0];
   $(hostId).innerHTML = '<p class="chip">คลังที่ใช้ลิงก์ใหม่</p><div style="margin-top:4px">' +
-    (S.storers.length ? S.storers.map(s => {
+    (S.allStorers.length ? S.allStorers.map(s => {
       const link = pageBase() + '?storer=' + encodeURIComponent(s.code);
       return '<div class="storer-row"><span class="dot" style="background:' + esc(s.color) + '"></span><div class="grow"><b>' + esc(s.code) + '</b> · ' + esc(s.name) +
-        '<small>' + esc(link) + '</small></div><button class="mini-btn" type="button" data-copy="' + esc(link) + '">คัดลอกลิงก์</button></div>';
+        (s.active === false ? ' <span class="pill">ปิดใช้งาน</span>' : '') + '<small>' + esc(link) + '</small></div>' +
+        '<button class="mini-btn" type="button" data-copy="' + esc(link) + '">คัดลอก</button> <button class="mini-btn" type="button" data-edit-storer="' + esc(s.code) + '">แก้ไข</button></div>' +
+        '<div class="editslot" data-slot="s-' + esc(s.code) + '"></div>';
     }).join('') : '<p class="hint">ยังไม่มีคลัง</p>') + '</div>' +
     '<label>รหัสคลังใหม่ *</label><input class="sCodeIn" maxlength="10" autocapitalize="characters" placeholder="เช่น LKB (A-Z, 0-9)">' +
     '<label>ชื่อคลัง *</label><input class="sNameIn" maxlength="80" placeholder="เช่น คลังลาดกระบัง">' +
@@ -636,6 +646,7 @@ async function addStorer(host) {
     if (!r.ok) { q('.sMsg').innerHTML = '<div class="msg err">' + esc(r.message) + '</div>'; return; }
     rememberPin(p.pin);
     S.storers.push({ code: r.storer.code, name: r.storer.name, color: r.storer.color });
+    S.allStorers.push({ code: r.storer.code, name: r.storer.name, color: r.storer.color, active: true });
     const link = r.storer.link || (pageBase() + '?storer=' + r.storer.code);
     renderStorerCard(host.id);
     host.querySelector('.sMsg').innerHTML = '<div class="newlink"><b>เพิ่มคลัง ' + esc(r.storer.code) + ' แล้ว</b><br>ลิงก์ของคลังนี้: <a href="' + esc(link) + '">' + esc(link) + '</a>' +
@@ -654,13 +665,84 @@ async function addCompany() {
     const r = await call('addCompany', p);
     if (!r.ok) { msg('companyMsg', 'err', r.message); return; }
     rememberPin(p.pin);
-    S.companies = r.companies; renderCompanies(); renderSettings();
+    S.companies = r.companies; if (r.companyRows) S.companyRows = r.companyRows; renderCompanies(); renderSettings();
     $('cName').value = '';
     msg('companyMsg', 'ok', 'เพิ่ม "' + r.added.name + '" แล้ว (' + (r.added.scope === 'ทั้งหมด' ? 'ทุกคลัง' : 'เฉพาะคลัง ' + r.added.scope) + ')');
   } catch (e) {
     msg('companyMsg', 'err', 'ส่งไม่สำเร็จ (' + (e && e.message ? e.message : e) + ')');
   } finally { S.busy = false; $('btnAddCompany').disabled = false; }
 }
+/* ---------------- edit forms ---------------- */
+function opt(v, label, on) { return '<button type="button" data-v="' + esc(v) + '" class="' + (on ? 'on' : '') + '">' + esc(label) + '</button>'; }
+function pinField() { return '<label>PIN ผู้ดูแล</label><input class="ePin" type="password" inputmode="numeric" autocomplete="off" value="' + esc(S.pin) + '">'; }
+function slotFor(key) { return document.querySelector('[data-slot="' + key + '"]'); }
+function toggleSlot(key, html) { const slot = slotFor(key); if (!slot) return null; if (slot.innerHTML) { slot.innerHTML = ''; return null; } slot.innerHTML = '<div class="editbox">' + html + '<div class="eMsg"></div></div>'; return slot.firstChild; }
+function chosen(box, sel) { const b = box.querySelector(sel + ' button.on'); return b ? b.dataset.v : ''; }
+async function runEdit(box, action, p, onOk) {
+  if (S.busy) return;
+  S.busy = true; const m = box.querySelector('.eMsg'); m.innerHTML = '<div class="msg wait">กำลังบันทึก…</div>';
+  try {
+    const r = await call(action, p);
+    if (!r.ok) { m.innerHTML = '<div class="msg err">' + esc(r.message) + '</div>'; return; }
+    rememberPin(p.pin); onOk(r); toast('บันทึกการแก้ไขแล้ว', true);
+  } catch (e) { m.innerHTML = '<div class="msg err">ส่งไม่สำเร็จ (' + esc(e && e.message ? e.message : e) + ')</div>'; }
+  finally { S.busy = false; }
+}
+function openCompanyEdit(i) {
+  const c = S.companyRows[i];
+  toggleSlot('c' + i, '<label>ชื่อบริษัท / หน่วยงาน</label><input class="eName" maxlength="100" value="' + esc(c.name) + '">' +
+    '<label>ใช้กับ</label><div class="chips eScope">' + opt('this', 'เฉพาะคลังนี้', c.scope !== 'ทั้งหมด') + opt('ทั้งหมด', 'ทุกคลัง (ลิงก์ใหม่)', c.scope === 'ทั้งหมด') + '</div>' +
+    '<label>สถานะ</label><div class="chips eStatus">' + opt('Active', 'ใช้งาน', c.active) + opt('Inactive', 'ปิดใช้งาน', !c.active) + '</div>' +
+    pinField() + '<button class="primary" type="button" data-save-company="' + i + '">บันทึกการแก้ไข</button>');
+}
+function saveCompany(i, box) {
+  const c = S.companyRows[i];
+  runEdit(box, 'updateCompany', { storer: S.storer.code, oldName: c.name, oldScope: c.scope, name: box.querySelector('.eName').value.trim(),
+    scope: chosen(box, '.eScope') === 'ทั้งหมด' ? 'ทั้งหมด' : S.storer.code, status: chosen(box, '.eStatus'), pin: box.querySelector('.ePin').value.trim() },
+    r => { S.companyRows = r.companyRows; S.companies = r.companies; renderCompanies(); renderSettings(); });
+}
+function openStorerEdit(code) {
+  const s = S.allStorers.find(x => x.code === code); if (!s) return;
+  toggleSlot('s-' + code, '<label>ชื่อคลัง</label><input class="eName" maxlength="80" value="' + esc(s.name) + '">' +
+    '<label>สีธีม</label><input class="eColor" type="color" value="' + esc(s.color) + '">' +
+    '<label>สถานะ</label><div class="chips eStatus">' + opt('Active', 'ใช้งาน', s.active !== false) + opt('Inactive', 'ปิดใช้งาน (ลิงก์ใช้ไม่ได้)', s.active === false) + '</div>' +
+    pinField() + '<button class="primary" type="button" data-save-storer="' + esc(code) + '">บันทึกการแก้ไข</button>');
+}
+function saveStorer(code, box) {
+  runEdit(box, 'updateStorer', { code: code, name: box.querySelector('.eName').value.trim(), color: box.querySelector('.eColor').value,
+    status: chosen(box, '.eStatus'), pin: box.querySelector('.ePin').value.trim() }, r => {
+    const s = r.storer;
+    S.allStorers = S.allStorers.map(x => x.code === s.code ? s : x);
+    S.storers = S.allStorers.filter(x => x.active !== false);
+    if (S.storer && S.storer.code === s.code) { S.storer.name = s.name; S.storer.color = s.color; theme(s.color); $('sName').textContent = s.name; }
+    const host = box.closest('#setStorer, #pickerAdd'); renderStorerCard(host ? host.id : 'setStorer');
+  });
+}
+function openItemEdit(code) {
+  const i = S.items.find(x => x.code === code); if (!i) return;
+  toggleSlot('i-' + code, '<p class="hint">แก้รายละเอียดได้ ยกเว้นรหัสและยอดคงเหลือ (ยอดคงเหลือแก้ที่ "ปรับยอด")</p>' +
+    '<div class="two"><div><label>Barcode</label><input class="eBarcode" value="' + esc(i.barcode) + '"></div><div><label>หน่วย *</label><input class="eUnit" maxlength="40" value="' + esc(i.unit) + '"></div></div>' +
+    '<label>ชื่อวัสดุ *</label><input class="eName" maxlength="160" value="' + esc(i.name) + '">' +
+    '<div class="two"><div><label>หมวด</label><input class="eCat" maxlength="80" value="' + esc(i.category) + '"></div><div><label>Minimum</label><input class="eMin" type="number" inputmode="decimal" min="0" step="any" value="' + (i.min === null ? '' : esc(i.min)) + '"></div></div>' +
+    pinField() + '<button class="primary" type="button" data-save-item="' + esc(code) + '">บันทึกการแก้ไข</button>');
+}
+function saveItem(code, box) {
+  const q = c => box.querySelector(c).value.trim();
+  runEdit(box, 'updateItem', { storer: S.storer.code, code: code, barcode: q('.eBarcode'), name: q('.eName'), unit: q('.eUnit'), category: q('.eCat'), min: q('.eMin'), pin: q('.ePin') },
+    r => { const idx = S.items.findIndex(x => x.code === code); if (idx >= 0) S.items[idx] = r.item; renderStock(); });
+}
+document.addEventListener('click', e => {
+  const chip = e.target.closest('.editbox .chips button');
+  if (chip) { chip.parentElement.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === chip)); return; }
+  let b;
+  if ((b = e.target.closest('button[data-edit-company]'))) return openCompanyEdit(Number(b.dataset.editCompany));
+  if ((b = e.target.closest('button[data-save-company]'))) return saveCompany(Number(b.dataset.saveCompany), b.closest('.editbox'));
+  if ((b = e.target.closest('button[data-edit-storer]'))) return openStorerEdit(b.dataset.editStorer);
+  if ((b = e.target.closest('button[data-save-storer]'))) return saveStorer(b.dataset.saveStorer, b.closest('.editbox'));
+  if ((b = e.target.closest('button[data-edit-item]'))) return openItemEdit(b.dataset.editItem);
+  if ((b = e.target.closest('button[data-save-item]'))) return saveItem(b.dataset.saveItem, b.closest('.editbox'));
+});
+
 function copyLink(link) {
   const done = () => toast('คัดลอกลิงก์แล้ว', true);
   try { navigator.clipboard.writeText(link).then(done, () => toast('คัดลอกไม่ได้ กดค้างที่ลิงก์เพื่อคัดลอกแทน', false)); }
