@@ -374,7 +374,7 @@
     </div>
   </div>
 
-  <p class="foot">ยอดจะบันทึกเมื่อได้รับข้อความยืนยันสำเร็จ<br>หากเครือข่ายขัดข้อง ให้ลองส่งรายการเดิมอีกครั้ง ระบบจะไม่ตัดยอดซ้ำ<br><br>ScanStock · ลิงก์คลังใหม่ · รุ่น 8 ธ.ค. 2569 (4)</p>
+  <p class="foot">ยอดจะบันทึกเมื่อได้รับข้อความยืนยันสำเร็จ<br>หากเครือข่ายขัดข้อง ให้ลองส่งรายการเดิมอีกครั้ง ระบบจะไม่ตัดยอดซ้ำ<br><br>ScanStock · ลิงก์คลังใหม่ · รุ่น 8 ธ.ค. 2569 (5)</p>
 </div>
 
 <nav class="bottom" id="bottom" hidden>
@@ -567,7 +567,13 @@ async function startCamera() {
     $('btnCam').textContent = 'ปิดกล้อง'; $('camHint').textContent = 'เล็งบาร์โค้ดให้อยู่ในกรอบ';
   } catch (e) {
     S.scanner = null; $('reader').innerHTML = '';
-    $('camHint').textContent = 'เปิดกล้องสดไม่ได้ ใช้ปุ่ม "ถ่ายภาพ" ด้านล่างแทนได้';
+    const t = String((e && (e.name || e.message)) || e);
+    const why = /NotAllowed|Permission|denied/i.test(t) ? 'ยังไม่ได้อนุญาตให้เว็บนี้ใช้กล้อง: แตะรูปแม่กุญแจข้างที่อยู่เว็บ แล้วเปลี่ยน "กล้อง" เป็น อนุญาต จากนั้นโหลดหน้าใหม่'
+      : /NotFound|Requested device|no camera/i.test(t) ? 'ไม่พบกล้องในเครื่องนี้'
+      : /NotReadable|in use|Could not start/i.test(t) ? 'กล้องถูกแอปอื่นใช้อยู่ ปิดแอปนั้นแล้วลองใหม่'
+      : !window.isSecureContext ? 'ต้องเปิดผ่านลิงก์ https เท่านั้น' : 'เปิดกล้องสดไม่ได้ (' + t.slice(0, 60) + ')';
+    $('camHint').textContent = why + ' · ระหว่างนี้ใช้ปุ่ม "ถ่ายภาพ" ด้านล่างแทนได้';
+    toast(why);
   }
 }
 function stopCamera() {
