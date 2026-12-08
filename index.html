@@ -7,7 +7,7 @@
 <title>ScanStock · คลังใหม่</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<script src="config.js?v=2"></script>
+<script src="config.js?v=3"></script>
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <style>
   :root {
@@ -41,8 +41,8 @@
 
   /* segmented */
   .seg { display: flex; gap: 4px; background: #e7e8ee; border-radius: 14px; padding: 4px; margin: 16px 0 12px; }
-  .seg button { flex: 1; border: 0; background: transparent; color: #6c7484; font-size: 14px; font-weight: 700; border-radius: 12px; padding: 8px 4px; min-height: 42px; }
-  .seg button.on { background: #fff; color: var(--p); font-size: 16px; box-shadow: 0 4px 14px var(--p-shadow); }
+  .seg button { flex: 1; border: 0; background: transparent; color: #6c7484; font-size: 13px; font-weight: 700; border-radius: 12px; padding: 8px 4px; min-height: 42px; }
+  .seg button.on { background: #fff; color: var(--p); font-size: 15px; box-shadow: 0 4px 14px var(--p-shadow); }
 
   /* cards */
   .card { background: #fff; border: 1px solid var(--line); border-radius: 24px; padding: 22px; margin-bottom: 14px; box-shadow: 0 6px 24px rgba(0,16,42,.04); }
@@ -121,6 +121,15 @@
   .stock-row .q { text-align: right; white-space: nowrap; }
   .stock-row .q b { font-size: 18px; }
 
+  .storer-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .storer-row:first-child { border-top: 0; }
+  .storer-row .dot { width: 14px; height: 14px; border-radius: 50%; flex: 0 0 auto; }
+  .storer-row .grow { flex: 1; min-width: 0; }
+  .storer-row small { display: block; color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mini-btn { border: 0; background: var(--p-soft); color: var(--p); font-weight: 700; font-size: 13px; border-radius: 10px; padding: 7px 10px; white-space: nowrap; }
+  .newlink { margin-top: 10px; padding: 12px; border-radius: 14px; background: var(--green-soft); }
+  .newlink a { color: var(--green); font-weight: 700; word-break: break-all; }
+  input[type=color] { width: 64px; min-height: 50px; padding: 4px; }
   .picker a { display: flex; align-items: center; gap: 12px; padding: 16px; border-radius: 18px; background: #fff; border: 1px solid var(--line); margin-bottom: 10px; text-decoration: none; color: var(--ink); box-shadow: 0 6px 24px rgba(0,16,42,.04); }
   .picker .t { width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; color: #fff; font-weight: 800; }
 
@@ -159,6 +168,7 @@
   <section id="picker" class="picker" hidden>
     <div class="card"><p class="chip">เลือกคลัง</p><p class="hint">ลิงก์นี้ยังไม่ได้ระบุคลัง เลือกคลังของคุณ แล้วบันทึกลิงก์นั้นไว้ใช้ประจำ (หรือทำเป็น QR ติดหน้างาน)</p></div>
     <div id="pickerList"></div>
+    <section class="card" id="pickerAdd"></section>
   </section>
 
   <div id="app" hidden>
@@ -259,6 +269,23 @@
       <button class="primary" id="btnAdd" type="button">เพิ่มวัสดุ</button>
       <div id="addMsg"></div>
     </section>
+
+    <!-- ตั้งค่า: บริษัท / คลัง -->
+    <div id="viewSet" hidden>
+      <section class="card">
+        <p class="chip">บริษัท / หน่วยงานของคลังนี้</p>
+        <div class="chips" id="setCompanies" style="margin-top:6px"></div>
+        <label for="cName">เพิ่มบริษัท / หน่วยงาน</label>
+        <input id="cName" maxlength="100" placeholder="เช่น KYTH (ขนม)">
+        <label>ใช้กับ</label>
+        <div class="chips" id="cScope"><button type="button" data-scope="this" class="on">เฉพาะคลังนี้</button><button type="button" data-scope="ทั้งหมด">ทุกคลัง (ลิงก์ใหม่)</button></div>
+        <label for="cPin">PIN ผู้ดูแล</label>
+        <input id="cPin" type="password" inputmode="numeric" autocomplete="off">
+        <button class="primary" id="btnAddCompany" type="button">เพิ่มบริษัท</button>
+        <div id="companyMsg"></div>
+      </section>
+      <section class="card" id="setStorer"></section>
+    </div>
   </div>
 
   <p class="foot">ยอดจะบันทึกเมื่อได้รับข้อความยืนยันสำเร็จ<br>หากเครือข่ายขัดข้อง ให้ลองส่งรายการเดิมอีกครั้ง ระบบจะไม่ตัดยอดซ้ำ<br><br>ScanStock · ลิงก์คลังใหม่ · รุ่น 8 ธ.ค. 2569</p>
@@ -288,7 +315,7 @@ const store = {
   get(area, k) { try { return window[area].getItem(k) || ''; } catch (e) { return ''; } },
   set(area, k, v) { try { window[area].setItem(k, v); } catch (e) { /* ไม่มี storage */ } }
 };
-const S = { storer: null, items: [], companies: [], sec: 'issue', tab: 'OUT', item: null, company: '', pending: null, pin: '', busy: false, scanner: null };
+const S = { storer: null, storers: [], items: [], companies: [], scope: 'this', sec: 'issue', tab: 'OUT', item: null, company: '', pending: null, pin: '', busy: false, scanner: null };
 const WORD = { OUT: 'เบิก', IN: 'รับเข้า', ADJ: 'ปรับยอด', VOID: 'ยกเลิก' };
 
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
@@ -338,10 +365,12 @@ async function boot() {
     $('pickerList').innerHTML = (r.storers || []).map(s =>
       '<a href="' + esc(linkFor(s.code)) + '"><span class="t" style="background:' + esc(s.color) + '">' + esc(s.code) + '</span><span><b>' + esc(s.name) + '</b><br><small class="hint">แตะเพื่อเปิดลิงก์ของคลังนี้</small></span></a>').join('') ||
       '<div class="card"><p class="hint">ยังไม่มีคลังที่ใช้ลิงก์นี้ ตั้งค่าในแท็บ STORER: ระบบ = ใหม่ และสถานะ = Active</p></div>';
+    S.storers = r.storers || [];
+    renderStorerCard('pickerAdd');
     $('picker').hidden = false;
     return;
   }
-  S.storer = r.storer; S.items = r.items || []; S.companies = r.companies || [];
+  S.storer = r.storer; S.items = r.items || []; S.companies = r.companies || []; S.storers = r.storers || [];
   theme(r.storer.color);
   $('tile').textContent = r.storer.code.slice(0, 4);
   $('sCode').textContent = r.storer.code; $('sName').textContent = r.storer.name; $('storerBar').hidden = false;
@@ -349,7 +378,7 @@ async function boot() {
   const u = store.get('localStorage', 'wcms_ms_user');
   $('user').value = u; $('aUser').value = u;
   S.pin = store.get('sessionStorage', 'wcms_ms_pin');
-  if (S.pin) { $('adjPin').value = S.pin; $('aPin').value = S.pin; }
+  if (S.pin) { $('adjPin').value = S.pin; $('aPin').value = S.pin; $('cPin').value = S.pin; }
   if (typeof Html5Qrcode === 'undefined') { $('btnCam').hidden = true; $('btnPhoto').hidden = true; $('camHint').hidden = true; }
   $('app').hidden = false; $('bottom').hidden = false;
   setSection('issue');
@@ -357,7 +386,7 @@ async function boot() {
 function fatal(text) { $('fatalText').textContent = text; $('fatal').hidden = false; }
 
 /* ---------------- navigation ---------------- */
-const SEGS = { stock: [['IN', 'รับเข้า'], ['ADJ', 'ปรับยอด'], ['LIST', 'คงเหลือ'], ['ADD', 'เพิ่มวัสดุ']] };
+const SEGS = { stock: [['IN', 'รับเข้า'], ['ADJ', 'ปรับยอด'], ['LIST', 'คงเหลือ'], ['ADD', 'เพิ่มวัสดุ'], ['SET', 'ตั้งค่า']] };
 function setSection(sec) {
   S.sec = sec;
   document.querySelectorAll('#bottom button').forEach(b => b.classList.toggle('on', b.dataset.sec === sec));
@@ -372,7 +401,7 @@ function setTab(tab) {
   S.tab = tab; stopCamera();
   document.querySelectorAll('#seg button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   const move = ['OUT', 'IN', 'ADJ'].indexOf(tab) >= 0;
-  $('viewMove').hidden = !move; $('viewList').hidden = tab !== 'LIST'; $('viewHist').hidden = tab !== 'HIST'; $('viewAdd').hidden = tab !== 'ADD';
+  $('viewMove').hidden = !move; $('viewList').hidden = tab !== 'LIST'; $('viewHist').hidden = tab !== 'HIST'; $('viewAdd').hidden = tab !== 'ADD'; $('viewSet').hidden = tab !== 'SET';
   if (move) {
     $('qtyLabel').textContent = tab === 'OUT' ? 'จำนวนเบิก' : tab === 'IN' ? 'จำนวนรับเข้า' : 'ยอดที่นับได้จริง (ยอดใหม่)';
     $('companyWrap').hidden = tab === 'ADJ';
@@ -384,6 +413,7 @@ function setTab(tab) {
     renderCompanies(); renderItem();
   }
   if (tab === 'LIST') renderStock();
+  if (tab === 'SET') renderSettings();
   if (tab === 'HIST') loadHistory();
 }
 
@@ -561,7 +591,7 @@ async function addItem() {
     const r = await call('addItem', p);
     if (!r.ok) { msg('addMsg', 'err', r.message); return; }
     S.items.push(r.item);
-    S.pin = p.pin; store.set('sessionStorage', 'wcms_ms_pin', p.pin); $('adjPin').value = p.pin;
+    rememberPin(p.pin);
     if (p.user) store.set('localStorage', 'wcms_ms_user', p.user);
     msg('addMsg', 'ok', 'เพิ่ม ' + r.item.code + ' แล้ว' + (r.txn ? ' พร้อมยอดตั้งต้น ' + fmt(r.txn.after) + ' ' + r.item.unit : ' · ยังไม่ตั้งยอด ให้รับเข้าหรือปรับยอดก่อนเบิก'));
     ['aCode', 'aBarcode', 'aName', 'aUnit', 'aCat', 'aMin', 'aInit'].forEach(id => { $(id).value = ''; });
@@ -569,6 +599,72 @@ async function addItem() {
   } catch (e) {
     msg('addMsg', 'err', 'ส่งไม่สำเร็จ (' + (e && e.message ? e.message : e) + ') ตรวจในแท็บคงเหลือก่อนกดซ้ำ');
   } finally { S.busy = false; $('btnAdd').disabled = false; }
+}
+
+/* ---------------- settings: companies & storers ---------------- */
+const PALETTE = ['#0F7B5F', '#6D3FC0', '#B45309', '#BE185D', '#0E7490', '#4D7C0F', '#9333EA', '#C2410C'];
+function rememberPin(pin) { if (!pin) return; S.pin = pin; store.set('sessionStorage', 'wcms_ms_pin', pin); ['adjPin', 'aPin', 'cPin'].forEach(id => { if ($(id)) $(id).value = pin; }); }
+function pageBase() { return location.origin + location.pathname; }
+function renderSettings() {
+  $('setCompanies').innerHTML = S.companies.length ? S.companies.map(c => '<button type="button" disabled>' + esc(c) + '</button>').join('') : '<p class="hint">ยังไม่มีบริษัทของคลังนี้</p>';
+  document.querySelectorAll('#cScope button').forEach(b => b.classList.toggle('on', b.dataset.scope === S.scope));
+  renderStorerCard('setStorer');
+}
+function renderStorerCard(hostId) {
+  const used = S.storers.map(s => s.color).concat(['#0B60A6']);
+  const suggest = PALETTE.find(c => used.indexOf(c) < 0) || PALETTE[0];
+  $(hostId).innerHTML = '<p class="chip">คลังที่ใช้ลิงก์ใหม่</p><div style="margin-top:4px">' +
+    (S.storers.length ? S.storers.map(s => {
+      const link = pageBase() + '?storer=' + encodeURIComponent(s.code);
+      return '<div class="storer-row"><span class="dot" style="background:' + esc(s.color) + '"></span><div class="grow"><b>' + esc(s.code) + '</b> · ' + esc(s.name) +
+        '<small>' + esc(link) + '</small></div><button class="mini-btn" type="button" data-copy="' + esc(link) + '">คัดลอกลิงก์</button></div>';
+    }).join('') : '<p class="hint">ยังไม่มีคลัง</p>') + '</div>' +
+    '<label>รหัสคลังใหม่ *</label><input class="sCodeIn" maxlength="10" autocapitalize="characters" placeholder="เช่น LKB (A-Z, 0-9)">' +
+    '<label>ชื่อคลัง *</label><input class="sNameIn" maxlength="80" placeholder="เช่น คลังลาดกระบัง">' +
+    '<label>สีธีมของคลัง</label><div class="row"><input class="sColorIn" type="color" value="' + suggest + '"><p class="hint" style="align-self:center;margin:0">ระบบเลือกสีที่ยังไม่ซ้ำให้แล้ว กดเพื่อเปลี่ยนได้</p></div>' +
+    '<label>ชื่อเล่นผู้ทำรายการ</label><input class="sUserIn" value="' + esc(store.get('localStorage', 'wcms_ms_user')) + '">' +
+    '<label>PIN ผู้ดูแล</label><input class="sPinIn" type="password" inputmode="numeric" autocomplete="off" value="' + esc(S.pin) + '">' +
+    '<button class="primary sAddBtn" type="button">เพิ่มคลัง</button><div class="sMsg"></div>';
+}
+async function addStorer(host) {
+  if (S.busy) return;
+  const q = c => host.querySelector(c);
+  const p = { code: q('.sCodeIn').value.trim(), name: q('.sNameIn').value.trim(), color: q('.sColorIn').value, user: q('.sUserIn').value.trim(), pin: q('.sPinIn').value.trim(), pageUrl: pageBase() };
+  S.busy = true; q('.sAddBtn').disabled = true; q('.sMsg').innerHTML = '<div class="msg wait">กำลังบันทึก…</div>';
+  try {
+    const r = await call('addStorer', p);
+    if (!r.ok) { q('.sMsg').innerHTML = '<div class="msg err">' + esc(r.message) + '</div>'; return; }
+    rememberPin(p.pin);
+    S.storers.push({ code: r.storer.code, name: r.storer.name, color: r.storer.color });
+    const link = r.storer.link || (pageBase() + '?storer=' + r.storer.code);
+    renderStorerCard(host.id);
+    host.querySelector('.sMsg').innerHTML = '<div class="newlink"><b>เพิ่มคลัง ' + esc(r.storer.code) + ' แล้ว</b><br>ลิงก์ของคลังนี้: <a href="' + esc(link) + '">' + esc(link) + '</a>' +
+      '<div class="row" style="margin-top:8px"><button class="mini-btn" type="button" data-copy="' + esc(link) + '">คัดลอกลิงก์</button></div>' +
+      '<p class="hint" style="margin-top:6px">ต่อไปให้เพิ่มบริษัทของคลังนี้ที่แท็บ ตั้งค่า ในลิงก์ใหม่</p></div>';
+    toast('เพิ่มคลัง ' + r.storer.code + ' แล้ว', true);
+  } catch (e) {
+    q('.sMsg').innerHTML = '<div class="msg err">ส่งไม่สำเร็จ (' + esc(e && e.message ? e.message : e) + ')</div>';
+  } finally { S.busy = false; const b = host.querySelector('.sAddBtn'); if (b) b.disabled = false; }
+}
+async function addCompany() {
+  if (S.busy) return;
+  const p = { storer: S.storer.code, name: $('cName').value.trim(), scope: S.scope === 'this' ? S.storer.code : 'ทั้งหมด', user: $('user').value.trim(), pin: $('cPin').value.trim() };
+  S.busy = true; $('btnAddCompany').disabled = true; msg('companyMsg', 'wait', 'กำลังบันทึก…');
+  try {
+    const r = await call('addCompany', p);
+    if (!r.ok) { msg('companyMsg', 'err', r.message); return; }
+    rememberPin(p.pin);
+    S.companies = r.companies; renderCompanies(); renderSettings();
+    $('cName').value = '';
+    msg('companyMsg', 'ok', 'เพิ่ม "' + r.added.name + '" แล้ว (' + (r.added.scope === 'ทั้งหมด' ? 'ทุกคลัง' : 'เฉพาะคลัง ' + r.added.scope) + ')');
+  } catch (e) {
+    msg('companyMsg', 'err', 'ส่งไม่สำเร็จ (' + (e && e.message ? e.message : e) + ')');
+  } finally { S.busy = false; $('btnAddCompany').disabled = false; }
+}
+function copyLink(link) {
+  const done = () => toast('คัดลอกลิงก์แล้ว', true);
+  try { navigator.clipboard.writeText(link).then(done, () => toast('คัดลอกไม่ได้ กดค้างที่ลิงก์เพื่อคัดลอกแทน', false)); }
+  catch (e) { toast('คัดลอกไม่ได้ กดค้างที่ลิงก์เพื่อคัดลอกแทน', false); }
 }
 
 /* ---------------- events ---------------- */
@@ -595,6 +691,12 @@ $('histList').addEventListener('click', e => {
   const c = e.target.closest('button[data-confirm]'); if (c) return confirmVoid(c.dataset.confirm, c.closest('.tx'));
 });
 $('btnAdd').addEventListener('click', addItem);
+$('btnAddCompany').addEventListener('click', addCompany);
+$('cScope').addEventListener('click', e => { const b = e.target.closest('button[data-scope]'); if (!b) return; S.scope = b.dataset.scope; renderSettings(); });
+['setStorer', 'pickerAdd'].forEach(id => $(id).addEventListener('click', e => {
+  const c = e.target.closest('button[data-copy]'); if (c) return copyLink(c.dataset.copy);
+  if (e.target.closest('.sAddBtn')) addStorer($(id));
+}));
 boot();
 </script>
 </body>
